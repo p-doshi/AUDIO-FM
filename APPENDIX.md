@@ -637,7 +637,7 @@ Frozen and adapted accuracy of the Finding 3 probe (§B.2), gain = adapted − f
 | PCA r* | no | 0.24 | 0.59 | 0.38 | [+0.09, +0.60] | 0.004 | 0.54 | 0.52 | 0.31 | 0.54 | 0.07 | 0.45 |
 | K-ICA | no | 0.23 | 0.61 | 0.41 | [+0.12, +0.62] | 0.001 | 0.58 | 0.65 | 0.37 | 0.57 | -0.02 | 0.47 |
 
-The label-based estimators rank frozen and fine-tuned accuracy and do not rank gain. A model that already separates classes well has little left to gain, so an estimator of separability predicts where a model ends up. The published label-free measures do not rank gain either. K-ICA and PCA r* track frozen accuracy weakly, predict gain, and strengthen at fixed frozen accuracy.
+The label-based estimators rank frozen and fine-tuned accuracy and do not rank gain. A model that already separates classes well has little left to gain, so an estimator of separability predicts where a model ends up. The CIs of the published label-free measures include zero, though their paired differences from K-ICA are not significant (§E.3). K-ICA and PCA r* track frozen accuracy weakly, predict gain, and strengthen at fixed frozen accuracy.
 
 Partial correlation with gain per domain at fixed frozen accuracy (n = 18, model-bootstrap CI, BH over the five domains):
 
@@ -664,6 +664,145 @@ Partial correlation with gain per domain at fixed frozen accuracy (n = 18, model
 The within-model analysis removes each model's mean over domains, so a model-level confound (one model both less compressible and easier to adapt everywhere) cannot produce it. A model gains more in the domains where its own embedding is less compressible. wav2vec 2.0 is the most influential model. Almost all of its variance lies in one or two directions in every domain (r* = 1 or 2 of 1,024 components), so its K-ICA is near 0. Removing it gives the lower end of the leave-one-out range.
 
 Dimension and sample size. Encoders differ in width (512 to 2,048) and domains in training size (1,530 to 7,018 clips). Held-out variance beyond the top 128 or 256 components gives 0.32 [0.01, 0.57] and 0.34 [0.00, 0.59]. The share of the top-512 variance in components 257–512 gives 0.34 [0.01, 0.58], and the held-out tail beyond d/2 fitted on 1,600 training clips in every domain gives 0.35 [0.03, 0.59]. With every domain subsampled to 1,800 training and 600 test clips, per-domain K-ICA values stay within 0.12 of the full-size values (§F).
+
+Two-way specification. Gain, the measure and frozen accuracy are ranked within each domain, then each is demeaned within model, and the demeaned gain is regressed on the demeaned measure and demeaned frozen accuracy by least squares without intercept. b is the standardised coefficient of the measure. p is from 2,000 model-identity permutations, and the CI is a wild cluster bootstrap (Rademacher weights, clusters = models). The unit of inference is the model.
+
+#### Paired comparison with the other measures
+
+Difference between dependent correlations, ρ(K-ICA) − ρ(other), on the same 90 pairs. The CI comes from 2,000 model bootstraps, the same resamples for both measures. p is two-sided, from the bootstrap distribution of the difference.
+
+| target | compared with | ρ K-ICA | ρ other | difference | CI | p |
+|:--|:--|--:|--:|--:|:--|--:|
+| gain | PCA r* | 0.41 | 0.38 | 0.03 | [-0.04, +0.13] | 0.431 |
+| gain | RankMe | 0.41 | 0.21 | 0.20 | [-0.04, +0.48] | 0.117 |
+| gain | α-ReQ (−α) | 0.41 | 0.25 | 0.16 | [-0.02, +0.36] | 0.097 |
+| gain | coding rate | 0.41 | 0.10 | 0.31 | [-0.00, +0.60] | 0.053 |
+| gain | TwoNN | 0.41 | 0.18 | 0.23 | [-0.11, +0.55] | 0.197 |
+| gain | LogME | 0.41 | -0.17 | 0.58 | [+0.31, +0.84] | 0.001 |
+| gain | shrinkage H-score | 0.41 | -0.08 | 0.49 | [+0.26, +0.71] | 0.001 |
+| gain | GBC | 0.41 | -0.04 | 0.45 | [+0.15, +0.72] | 0.004 |
+| gain | TransRate | 0.41 | 0.07 | 0.34 | [+0.03, +0.63] | 0.029 |
+| gain | kNN reference accuracy | 0.41 | -0.14 | 0.55 | [+0.23, +0.76] | 0.001 |
+| fine-tuned accuracy | PCA r* | 0.61 | 0.59 | 0.02 | [-0.05, +0.12] | 0.572 |
+| fine-tuned accuracy | RankMe | 0.61 | 0.35 | 0.26 | [+0.06, +0.49] | 0.009 |
+| fine-tuned accuracy | α-ReQ (−α) | 0.61 | 0.25 | 0.36 | [+0.04, +0.68] | 0.018 |
+| fine-tuned accuracy | coding rate | 0.61 | 0.32 | 0.29 | [+0.02, +0.60] | 0.041 |
+| fine-tuned accuracy | TwoNN | 0.61 | -0.21 | 0.82 | [+0.51, +1.04] | 0.001 |
+| fine-tuned accuracy | LogME | 0.61 | 0.58 | 0.03 | [-0.28, +0.35] | 0.831 |
+| fine-tuned accuracy | shrinkage H-score | 0.61 | 0.62 | -0.01 | [-0.30, +0.27] | 0.986 |
+| fine-tuned accuracy | GBC | 0.61 | 0.45 | 0.16 | [-0.21, +0.55] | 0.391 |
+| fine-tuned accuracy | TransRate | 0.61 | 0.16 | 0.45 | [+0.13, +0.78] | 0.004 |
+| fine-tuned accuracy | kNN reference accuracy | 0.61 | 0.72 | -0.11 | [-0.38, +0.14] | 0.418 |
+
+K-ICA ranks gain better than every label-based estimator, and the CIs of the difference exclude zero. Against the published label-free measures, the difference is positive but its CI includes zero (coding rate p = 0.053). K-ICA and PCA r* do not differ. On fine-tuned accuracy, K-ICA is level with LogME, the H-score and the kNN reference.
+
+#### Multiple testing over the label-free measures
+
+BH over all six label-free measures, the two primaries included, with gain as the target (p from 2,000 model permutations).
+
+| measure | ρ gain | p | q (6 label-free measures) |
+|:--|--:|--:|--:|
+| K-ICA | 0.409 | 0.001 | 0.006 |
+| PCA r* | 0.376 | 0.004 | 0.013 |
+| RankMe | 0.205 | 0.183 | 0.240 |
+| α-ReQ (−α) | 0.251 | 0.109 | 0.218 |
+| coding rate | 0.104 | 0.507 | 0.507 |
+| TwoNN | 0.183 | 0.200 | 0.240 |
+
+#### Per-domain correlations
+
+Spearman ρ with gain within each domain (n = 18 encoders), 95% CI from the Fisher z transform with SE = √(1.06 / (n − 3)). The per-domain values do not differ from each other (Cochran Q in the table above).
+
+| domain | K-ICA | PCA r* |
+|:--|:--|:--|
+| bird | 0.65 [+0.25, +0.86] | 0.52 [+0.05, +0.80] |
+| city | 0.37 [-0.13, +0.72] | 0.31 [-0.20, +0.69] |
+| machine | 0.57 [+0.13, +0.82] | 0.54 [+0.08, +0.81] |
+| music | -0.02 [-0.49, +0.46] | 0.07 [-0.42, +0.53] |
+| speech | 0.47 [-0.01, +0.78] | 0.45 [-0.04, +0.76] |
+
+#### Adaptation condition, embedding width
+
+Fourteen encoders are adapted with LoRA and four with top-K unfreezing (Audio-JEPA, AudioMAE, MusicFM, PANNs). The top-K flag is constant within model across domains.
+
+| analysis | K-ICA | PCA r* |
+|:--|:--|:--|
+| 14 LoRA-condition encoders only (70 pairs) | 0.51 [+0.20, +0.72], p = 0.002 | 0.53 [+0.20, +0.73], p = 0.001 |
+| Partial ρ, LoRA-condition encoders only, at fixed frozen accuracy | 0.61 | 0.63 |
+| Partial ρ given the top-K flag (90 pairs) | 0.41 | 0.37 |
+| Partial ρ given frozen accuracy and the top-K flag | 0.58 | 0.54 |
+| Mean within-domain-demeaned value, top-K encoders (measure / gain) | -0.016 / +0.011 | -0.048 / +0.011 |
+| Partial ρ given log embedding width | 0.40 | 0.35 |
+| Partial ρ given log embedding width and log parameter count | 0.41 | 0.37 |
+
+#### Adaptation seeds
+
+Gain per seed = adapted accuracy of that seed − frozen accuracy. Seeds are 0–4. In speech, 14 encoders have 2 to 4 completed seeds; every other pair has 5.
+
+| domain | min seeds per model | median SD of gain over seeds | SD of mean gain across models | median rank agreement between seeds |
+|:--|:--|--:|--:|--:|
+| bird | 5 | 0.019 | 0.077 | 0.908 |
+| city | 5 | 0.016 | 0.056 | 0.882 |
+| machine | 5 | 0.026 | 0.042 | 0.516 |
+| music | 5 | 0.010 | 0.026 | 0.772 |
+| speech | 2 | 0.003 | 0.089 | 0.993 |
+
+Pooled within-domain ρ of each measure with the gain of one adaptation seed:
+
+| adaptation seed | pairs | K-ICA | PCA r* |
+|:--|:--|--:|--:|
+| 0 | 90 | 0.39 | 0.37 |
+| 1 | 87 | 0.42 | 0.41 |
+| 2 | 77 | 0.43 | 0.40 |
+| 3 | 90 | 0.29 | 0.25 |
+| 4 | 85 | 0.36 | 0.33 |
+
+#### FastICA random seed
+
+K-ICA refitted with FastICA seeds 0–4. Everything else is unchanged, and so are the permutation and bootstrap draws. Seed 0 reproduces the reported values. Gain statistics use the Finding 3 split (90 pairs) and kNN statistics the Finding 2 split (94 pairs, §D.3).
+
+| FastICA seed | gain ρ | gain CI | gain p | gain partial | kNN ρ | kNN p | gap ρ |
+|:--|--:|:--|--:|--:|--:|--:|--:|
+| 0 | 0.409 | [+0.12, +0.62] | 0.001 | 0.577 | 0.360 | 0.019 | 0.200 |
+| 1 | 0.403 | [+0.10, +0.62] | 0.002 | 0.576 | 0.373 | 0.016 | 0.207 |
+| 2 | 0.398 | [+0.10, +0.61] | 0.002 | 0.569 | 0.363 | 0.018 | 0.205 |
+| 3 | 0.397 | [+0.11, +0.61] | 0.002 | 0.563 | 0.369 | 0.015 | 0.205 |
+| 4 | 0.407 | [+0.11, +0.62] | 0.002 | 0.580 | 0.363 | 0.018 | 0.207 |
+| mean of 5 fits | 0.409 | [+0.12, +0.62] | 0.001 | 0.580 | 0.367 | 0.018 | 0.205 |
+
+Range over the five seeds at every retained fraction:
+
+| target | k | lowest ρ over seeds | highest ρ over seeds |
+|:--|:--|--:|--:|
+| gain (Finding 3) | d/16 | 0.367 | 0.391 |
+| gain (Finding 3) | d/8 | 0.377 | 0.384 |
+| gain (Finding 3) | d/4 | 0.397 | 0.409 |
+| gain (Finding 3) | d/2 | 0.362 | 0.365 |
+| kNN accuracy (Finding 2) | d/16 | 0.424 | 0.429 |
+| kNN accuracy (Finding 2) | d/8 | 0.412 | 0.423 |
+| kNN accuracy (Finding 2) | d/4 | 0.360 | 0.373 |
+| kNN accuracy (Finding 2) | d/2 | 0.279 | 0.285 |
+| kNN − linear gap (Finding 2) | d/16 | 0.273 | 0.283 |
+| kNN − linear gap (Finding 2) | d/8 | 0.249 | 0.264 |
+| kNN − linear gap (Finding 2) | d/4 | 0.200 | 0.207 |
+| kNN − linear gap (Finding 2) | d/2 | 0.138 | 0.145 |
+
+Stability of the per-model values over the five seeds:
+
+| split | domain | median SD over seeds | largest range over seeds | lowest rank agreement with seed 0 |
+|:--|:--|--:|--:|--:|
+| Finding 2 | bird | 0.001 | 0.024 | 0.996 |
+| Finding 2 | city | 0.001 | 0.025 | 0.993 |
+| Finding 2 | machine | 0.000 | 0.005 | 0.998 |
+| Finding 2 | music | 0.002 | 0.019 | 0.968 |
+| Finding 2 | speech | 0.001 | 0.012 | 0.996 |
+| Finding 3 | bird | 0.001 | 0.017 | 0.996 |
+| Finding 3 | city | 0.001 | 0.032 | 0.983 |
+| Finding 3 | machine | 0.001 | 0.012 | 1.000 |
+| Finding 3 | music | 0.002 | 0.034 | 0.981 |
+| Finding 3 | speech | 0.000 | 0.017 | 0.998 |
+
+A global rescaling of the embeddings leaves K-ICA unchanged, because FastICA whitens the data and kurtosis and the held-out variance ratio are scale-free. The RMS factor only conditions the solver.
 
 ### E.4 The held-out compressibility family
 

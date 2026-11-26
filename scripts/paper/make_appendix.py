@@ -312,6 +312,50 @@ ds = DS[["task", "K", "n_test", "ba_cc", "auc_macro", "bhatt_wmean", "mmd2_wmean
 ds["domain"] = ds.domain.map(DN); ds = ds.astype({"K": str, "n_test": str})
 DA = pd.read_csv(f"{A}/F3_data_level_separability_across_domains.csv")
 
+RC = KS = A
+MLAB = {"kica": "K-ICA", "pca_rstar": "PCA r*", "rankme": "RankMe", "neg_alpha": "α-ReQ (−α)", "coding_rate": "coding rate", "twonn": "TwoNN",
+        "logme": "LogME", "hscore_sh": "shrinkage H-score", "gbc": "GBC", "transrate": "TransRate", "knn_ref": "kNN reference accuracy"}
+PD = pd.read_csv(f"{A}/F3_paired_differences_vs_other_measures.csv")
+pdt = PD[PD.measure == "kica"].assign(target=lambda t: t.target.map({"gain": "gain", "adapted": "fine-tuned accuracy"}), other=lambda t: t.other.map(MLAB),
+        CI=lambda t: [f"[{a:+.2f}, {b:+.2f}]" for a, b in zip(t.ci_lo, t.ci_hi)])[["target", "other", "rho_measure", "rho_other", "diff", "CI", "p"]].rename(
+        columns={"other": "compared with", "rho_measure": "ρ K-ICA", "rho_other": "ρ other", "diff": "difference"})
+BHL = pd.read_csv(f"{A}/F3_bh_labelfree_family.csv").assign(measure=lambda t: t.measure.map(MLAB)).rename(columns={"rho": "ρ gain", "q_BH_labelfree_family": "q (6 label-free measures)"})
+DC = pd.read_csv(f"{A}/F3_per_domain_condition_width.csv")
+pdom = DC[DC.analysis.str.startswith("per-domain")].assign(domain=lambda t: t.analysis.str.replace("per-domain ", "").str.lower(),
+        v=lambda t: [f"{r:.2f} [{a:+.2f}, {b:+.2f}]" for r, a, b in zip(t.rho, t.ci_lo, t.ci_hi)]).pivot(index="domain", columns="measure", values="v").reindex(DORD).reset_index()
+pdom = pdom[["domain", "kica", "pca_rstar"]].rename(columns={"kica": "K-ICA", "pca_rstar": "PCA r*"})
+def dcv(m, a, c="rho"): return DC[(DC.measure == m) & (DC.analysis == a)][c].iloc[0]
+lora = {m: f"{dcv(m, 'LoRA-condition models only'):.2f} [{dcv(m, 'LoRA-condition models only', 'ci_lo'):+.2f}, {dcv(m, 'LoRA-condition models only', 'ci_hi'):+.2f}], p = {dcv(m, 'LoRA-condition models only', 'p'):.3f}" for m in ["kica", "pca_rstar"]}
+ctab = pd.DataFrame([
+    ("14 LoRA-condition encoders only (70 pairs)", lora["kica"], lora["pca_rstar"]),
+    ("Partial ρ, LoRA-condition encoders only, at fixed frozen accuracy", f"{dcv('kica', 'LoRA-condition models only', 'partial_frozen'):.2f}", f"{dcv('pca_rstar', 'LoRA-condition models only', 'partial_frozen'):.2f}"),
+    ("Partial ρ given the top-K flag (90 pairs)", f"{dcv('kica', 'partial | top-K flag'):.2f}", f"{dcv('pca_rstar', 'partial | top-K flag'):.2f}"),
+    ("Partial ρ given frozen accuracy and the top-K flag", f"{dcv('kica', 'partial | frozen and top-K flag'):.2f}", f"{dcv('pca_rstar', 'partial | frozen and top-K flag'):.2f}"),
+    ("Mean within-domain-demeaned value, top-K encoders (measure / gain)", f"{dcv('kica', 'mean demeaned value, top-K models', 'value'):+.3f} / {dcv('kica', 'mean demeaned value, top-K models', 'gain_demeaned'):+.3f}", f"{dcv('pca_rstar', 'mean demeaned value, top-K models', 'value'):+.3f} / {dcv('pca_rstar', 'mean demeaned value, top-K models', 'gain_demeaned'):+.3f}"),
+    ("Partial ρ given log embedding width", f"{dcv('kica', 'partial | log width d'):.2f}", f"{dcv('pca_rstar', 'partial | log width d'):.2f}"),
+    ("Partial ρ given log embedding width and log parameter count", f"{dcv('kica', 'partial | log width d and log params'):.2f}", f"{dcv('pca_rstar', 'partial | log width d and log params'):.2f}"),
+], columns=["analysis", "K-ICA", "PCA r*"])
+SN = pd.read_csv(f"{A}/F3_adaptation_seed_noise.csv")
+snd = SN[SN.measure.isna()].assign(domain=lambda t: t.dataset.map(DN)).set_index("domain").reindex(DORD).reset_index()
+snd = snd[["domain", "seeds_per_model_min", "median_sd_gain_over_seeds", "sd_of_seed_mean_gain_across_models", "median_seed_pair_rank_agreement"]].rename(columns={
+    "seeds_per_model_min": "min seeds per model", "median_sd_gain_over_seeds": "median SD of gain over seeds", "sd_of_seed_mean_gain_across_models": "SD of mean gain across models",
+    "median_seed_pair_rank_agreement": "median rank agreement between seeds"}); snd["min seeds per model"] = snd["min seeds per model"].astype(int).astype(str)
+sns = SN[SN.measure.notna()].pivot(index="dataset", columns="measure", values="rho_single_seed_gain")
+snn = SN[SN.measure == "kica"].set_index("dataset").n_pairs
+sns = pd.DataFrame({"adaptation seed": [x.replace("seed ", "") for x in sns.index], "pairs": [str(int(snn[x])) for x in sns.index], "K-ICA": sns.kica.values, "PCA r*": sns.pca_rstar.values})
+KSS = pd.read_csv(f"{A}/kica_fastica_seeds_stats.csv")
+k3 = KSS[(KSS.finding == "F3 gain") & (KSS.k == "d*0.25")].assign(CI=lambda t: [f"[{a:+.2f}, {b:+.2f}]" for a, b in zip(t.ci_lo, t.ci_hi)])
+kf = lambda y: KSS[(KSS.finding == f"F2 {y}") & (KSS.k == "d*0.25")].set_index("seed")
+ksd = pd.DataFrame({"FastICA seed": [x.replace("s", "") if x != "mean" else "mean of 5 fits" for x in k3.seed], "gain ρ": k3.rho.values, "gain CI": k3.CI.values, "gain p": k3.p.values,
+                    "gain partial": k3.partial.values, "kNN ρ": kf("knn").loc[k3.seed].rho.values, "kNN p": kf("knn").loc[k3.seed].p.values, "gap ρ": kf("gap").loc[k3.seed].rho.values})
+kr = KSS[KSS.seed != "mean"].groupby(["finding", "k"]).rho.agg(["min", "max"]).reset_index()
+kr = kr.assign(k=lambda t: t.k.map({"d*0.0625": "d/16", "d*0.125": "d/8", "d*0.25": "d/4", "d*0.5": "d/2"}), finding=lambda t: t.finding.map({"F3 gain": "gain (Finding 3)", "F2 knn": "kNN accuracy (Finding 2)", "F2 gap": "kNN − linear gap (Finding 2)"}))
+kr["k"] = pd.Categorical(kr.k, ["d/16", "d/8", "d/4", "d/2"]); kr = kr.sort_values(["finding", "k"]).rename(columns={"finding": "target", "min": "lowest ρ over seeds", "max": "highest ρ over seeds"}); kr["k"] = kr.k.astype(str)
+KST = pd.read_csv(f"{A}/kica_fastica_seeds_stability.csv").assign(domain=lambda t: t.dataset.map(DN), split=lambda t: t.split.map({"f2": "Finding 2", "native": "Finding 3"}))
+KST["domain"] = pd.Categorical(KST.domain, DORD); KST = KST.sort_values(["split", "domain"]); KST["domain"] = KST.domain.astype(str)
+kst = KST[["split", "domain", "median_sd_over_seeds", "max_range_over_seeds", "min_rank_agreement_with_seed0"]].rename(columns={
+    "median_sd_over_seeds": "median SD over seeds", "max_range_over_seeds": "largest range over seeds", "min_rank_agreement_with_seed0": "lowest rank agreement with seed 0"})
+
 w(f"""## E. Adaptation gain (Finding 3)
 
 ### E.1 Per-model accuracy, gain and primary measures
@@ -326,7 +370,7 @@ Frozen and adapted accuracy of the Finding 3 probe (§B.2), gain = adapted − f
 
 {md(E2, 2)}
 
-The label-based estimators rank frozen and fine-tuned accuracy and do not rank gain. A model that already separates classes well has little left to gain, so an estimator of separability predicts where a model ends up. The published label-free measures do not rank gain either. K-ICA and PCA r* track frozen accuracy weakly, predict gain, and strengthen at fixed frozen accuracy.
+The label-based estimators rank frozen and fine-tuned accuracy and do not rank gain. A model that already separates classes well has little left to gain, so an estimator of separability predicts where a model ends up. The CIs of the published label-free measures include zero, though their paired differences from K-ICA are not significant (§E.3). K-ICA and PCA r* track frozen accuracy weakly, predict gain, and strengthen at fixed frozen accuracy.
 
 Partial correlation with gain per domain at fixed frozen accuracy (n = 18, model-bootstrap CI, BH over the five domains):
 
@@ -345,6 +389,60 @@ Partial correlation with gain per domain at fixed frozen accuracy (n = 18, model
 The within-model analysis removes each model's mean over domains, so a model-level confound (one model both less compressible and easier to adapt everywhere) cannot produce it. A model gains more in the domains where its own embedding is less compressible. wav2vec 2.0 is the most influential model. Almost all of its variance lies in one or two directions in every domain (r* = 1 or 2 of 1,024 components), so its K-ICA is near 0. Removing it gives the lower end of the leave-one-out range.
 
 Dimension and sample size. Encoders differ in width (512 to 2,048) and domains in training size (1,530 to 7,018 clips). Held-out variance beyond the top 128 or 256 components gives 0.32 [0.01, 0.57] and 0.34 [0.00, 0.59]. The share of the top-512 variance in components 257–512 gives 0.34 [0.01, 0.58], and the held-out tail beyond d/2 fitted on 1,600 training clips in every domain gives 0.35 [0.03, 0.59]. With every domain subsampled to 1,800 training and 600 test clips, per-domain K-ICA values stay within 0.12 of the full-size values (§F).
+
+Two-way specification. Gain, the measure and frozen accuracy are ranked within each domain, then each is demeaned within model, and the demeaned gain is regressed on the demeaned measure and demeaned frozen accuracy by least squares without intercept. b is the standardised coefficient of the measure. p is from 2,000 model-identity permutations, and the CI is a wild cluster bootstrap (Rademacher weights, clusters = models). The unit of inference is the model.
+
+#### Paired comparison with the other measures
+
+Difference between dependent correlations, ρ(K-ICA) − ρ(other), on the same 90 pairs. The CI comes from 2,000 model bootstraps, the same resamples for both measures. p is two-sided, from the bootstrap distribution of the difference.
+
+{md(pdt, 2)}
+
+K-ICA ranks gain better than every label-based estimator, and the CIs of the difference exclude zero. Against the published label-free measures, the difference is positive but its CI includes zero (coding rate p = {PD[(PD.measure == "kica") & (PD.target == "gain") & (PD.other == "coding_rate")].p.iloc[0]:.3f}). K-ICA and PCA r* do not differ. On fine-tuned accuracy, K-ICA is level with LogME, the H-score and the kNN reference.
+
+#### Multiple testing over the label-free measures
+
+BH over all six label-free measures, the two primaries included, with gain as the target (p from 2,000 model permutations).
+
+{md(BHL)}
+
+#### Per-domain correlations
+
+Spearman ρ with gain within each domain (n = 18 encoders), 95% CI from the Fisher z transform with SE = √(1.06 / (n − 3)). The per-domain values do not differ from each other (Cochran Q in the table above).
+
+{md(pdom)}
+
+#### Adaptation condition, embedding width
+
+Fourteen encoders are adapted with LoRA and four with top-K unfreezing (Audio-JEPA, AudioMAE, MusicFM, PANNs). The top-K flag is constant within model across domains.
+
+{md(ctab)}
+
+#### Adaptation seeds
+
+Gain per seed = adapted accuracy of that seed − frozen accuracy. Seeds are 0–4. In speech, 14 encoders have 2 to 4 completed seeds; every other pair has 5.
+
+{md(snd)}
+
+Pooled within-domain ρ of each measure with the gain of one adaptation seed:
+
+{md(sns, 2)}
+
+#### FastICA random seed
+
+K-ICA refitted with FastICA seeds 0–4. Everything else is unchanged, and so are the permutation and bootstrap draws. Seed 0 reproduces the reported values. Gain statistics use the Finding 3 split (90 pairs) and kNN statistics the Finding 2 split (94 pairs, §D.3).
+
+{md(ksd)}
+
+Range over the five seeds at every retained fraction:
+
+{md(kr)}
+
+Stability of the per-model values over the five seeds:
+
+{md(kst)}
+
+A global rescaling of the embeddings leaves K-ICA unchanged, because FastICA whitens the data and kurtosis and the held-out variance ratio are scale-free. The RMS factor only conditions the solver.
 
 ### E.4 The held-out compressibility family
 
