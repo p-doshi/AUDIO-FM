@@ -56,7 +56,6 @@ D. Frozen usability (Finding 2)
 E. Adaptation gain (Finding 3)
 F. Music
 G. Frozen RSA matrices
-H. What is not established
 """)
 
 # ------------------------------------------------------------------------------------------------ A
@@ -571,16 +570,6 @@ The JS lower bound is (H(Y) − held-out cross-entropy) / H(Y) of a calibrated m
 Adaptation moves music accuracy little and inconsistently across models, which leaves little variance for any frozen measure to explain. At equal frozen accuracy the direction matches the other domains. Sample size, the choice of basis, raw-audio separability and class divergence in the embeddings do not explain the music result, and whether the relation is absent in music or only masked is not established.
 """)
 
-# ------------------------------------------------------------------------------------------------ G, H
+# ------------------------------------------------------------------------------------------------ G
 w("## G. Frozen RSA matrices\n\n" + static("G_rsa") + "\n")
-w("""## H. What is not established
-
-- Mechanism. The checks in §E.7 place the signal in within-class held-out variation. They do not show that adaptation uses that variation.
-- Generality. One adaptation recipe per model (LoRA or top-K unfreezing), linear probes, five public domains and 18 adapted encoders. Attention-based heads, other adapters, full fine-tuning and phonetic speech tasks are untested.
-- Music (§F).
-- Domain-level relations (§E.9). With five domains nothing across domains can be established.
-- Selection. About 100 measure variants were scored. K-ICA and PCA r* were declared primary in advance, and other families are corrected within family only. The strongest secondary results (PCA tail, variance-ranked ICA) agree with the primaries.
-- BatchNorm. MusicFM and PANNs are adapted by top-K unfreezing and contain BatchNorm layers whose running statistics update during training, so their adapted embeddings can shift in layers that are not unfrozen. Leaving out either model keeps ρ within the leave-one-out range of §E.3.
-- Finding 2. The AST and CLAP ratio contrast rests on two models and weakens when PANNs and Whisper join the discriminative group (p = 0.19). The associations are between models within domains and do not show that changing a model's geometry would change its kNN accuracy.
-""")
 open(OUT, "w").write("\n".join(S)); print("written", OUT, sum(len(s) for s in S))
