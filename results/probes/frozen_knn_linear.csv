@@ -18,11 +18,6 @@ birdclef,wav2vec2,6335,50,1499,fold0-recordings-heldout,0.2435,0.1521
 birdclef,wav2vec2_conformer,6335,50,1499,fold0-recordings-heldout,0.2555,0.1788
 birdclef,wavlm,6335,50,1499,fold0-recordings-heldout,0.3182,0.2088
 birdclef,whisper,6335,50,1499,fold0-recordings-heldout,0.3622,0.1948
-birdclef_LEAKY,ast,6335,50,1267,stratified-0.2 (leaky),0.8019,0.7577
-birdclef_LEAKY,audiomae,6335,50,1267,stratified-0.2 (leaky),0.6946,0.6227
-birdclef_LEAKY,bird_mae,6335,50,1267,stratified-0.2 (leaky),0.8706,0.8122
-birdclef_LEAKY,clap,6335,50,1267,stratified-0.2 (leaky),0.7119,0.7198
-birdclef_LEAKY,panns_cnn14,6335,50,1267,stratified-0.2 (leaky),0.7056,0.6227
 fma_genre,ast,7997,8,800,split=test,0.4763,0.5387
 fma_genre,audio_jepa,7997,8,800,split=test,0.4275,0.3762
 fma_genre,audiomae,7997,8,800,split=test,0.4412,0.4075

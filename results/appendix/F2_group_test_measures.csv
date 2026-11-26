@@ -1,0 +1,5 @@
+measure,discriminative,n_points,mean_diff_demeaned,p_model_perm
+ica_kurt_0.25,AST and CLAP,69,0.0724365959016023,0.054994500549945
+ica_kurt_0.25,all supervised or contrastive,79,0.0371375668386491,0.1612838716128387
+pca_rstar_0.05,AST and CLAP,69,0.1684045491221875,0.0337966203379662
+pca_rstar_0.05,all supervised or contrastive,79,0.0791630126638542,0.1474852514748525

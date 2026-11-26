@@ -1,16 +1,10 @@
 """Robustness analyses on the outputs of robustness_frozen.py (files in results/robustness/).
 
-A. Uniformity -> frozen kNN accuracy and kNN - linear gap, for every kNN setting (k in {1, 5, 10, 20, 50};
-   Euclidean on standardized features or cosine on raw embeddings), with accuracy or balanced accuracy, and for
-   uniformity at t in {0.5, 1, 2, 5, 10}. Statistic as in Finding 2: Spearman after demeaning within domain.
-   p: two-sided model-identity permutation (same permutation in every domain), 10,000 draws.
-B. Shrinkage H-score and GBC vs adaptation gain, exactly as LogME in finding3_transferability.py.
 C. Cross-domain stability (Finding 1 test, 10,000 permutations, BH over the 10 public pairs) for debiased linear
    CKA, linear CKA and mutual k-NN overlap, next to RSA.
 D. Exploratory: the same test after removing each model's main effect (double-centring every matrix with the
    diagonal excluded), and the cross-domain Spearman of per-model centrality (mean similarity to the other models).
-Outputs: OUT/robust_uniformity_knn.csv, OUT/robust_transferability.csv, OUT/robust_cross_domain.csv,
-         OUT/robust_cross_domain_model_effect_removed.csv, OUT/robust_centrality.csv
+Outputs: OUT/robust_cross_domain.csv, OUT/robust_cross_domain_model_effect_removed.csv, OUT/robust_centrality.csv
 """
 import itertools
 
@@ -18,7 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from common import DOMAIN_NAME, DOMAINS, OUT, RESULTS, bh, frozen_geometry, gain_rows, read_square
+from common import DOMAIN_NAME, DOMAINS, OUT, RESULTS, bh, read_square
 from finding1 import xdomain_p
 
 R = RESULTS / "robustness"
@@ -45,53 +39,6 @@ def perm_p(df, x, y, rng, n=N_PERM):
         d = d.dropna(subset=[x])
         c += abs(within_rho(d, x, y)) >= abs(obs)
     return obs, (c + 1) / (n + 1)
-
-
-def part_a():
-    pr = pd.read_csv(R / "probes_robust.csv")
-    geo = pd.read_csv(R / "geo_te_robust.csv")
-    lin = pr[pr.probe == "linear_conv"].set_index(["dataset", "model"])
-    rows = []
-    rng = np.random.default_rng(0)
-    for (metric, k), g in pr[pr.probe == "knn"].groupby(["metric", "k"]):
-        d = g.merge(geo, on=["dataset", "model"])
-        for score in ["acc", "bal_acc"]:
-            d["knn"] = d[score]
-            d["gap"] = d[score].values - lin.loc[list(zip(d.dataset, d.model)), score].values
-            for target in ["knn", "gap"]:
-                rho, p = perm_p(d, "uniformity_t2", target, rng, 2000)
-                rows.append(dict(vary="kNN", metric=metric, k=int(k), score=score, t=2, target=target, n=len(d),
-                                 rho=rho, p_model_perm=p, p_scipy=stats.spearmanr(demean(d, "uniformity_t2"), demean(d, target))[1]))
-    base = pr[(pr.probe == "knn") & (pr.metric == "euclidean_std") & (pr.k == 10)].merge(geo, on=["dataset", "model"])
-    base["knn"] = base.acc
-    base["gap"] = base.acc.values - lin.loc[list(zip(base.dataset, base.model)), "acc"].values
-    for t in [0.5, 1, 2, 5, 10]:
-        for target in ["knn", "gap"]:
-            rho, p = perm_p(base, f"uniformity_t{t:g}", target, rng, 2000)
-            rows.append(dict(vary="t", metric="euclidean_std", k=10, score="acc", t=t, target=target, n=len(base), rho=rho,
-                             p_model_perm=p, p_scipy=stats.spearmanr(demean(base, f"uniformity_t{t:g}"), demean(base, target))[1]))
-    t = pd.DataFrame(rows)
-    t.to_csv(OUT / "robust_uniformity_knn.csv", index=False)
-    print(t.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
-
-
-def part_b():
-    rng = np.random.default_rng(0)
-    est = pd.read_csv(R / "geo_te_robust.csv")[["dataset", "model", "h_alpha", "gbc"]]
-    g = gain_rows().groupby(["dataset", "model"], as_index=False).gain.mean()
-    m = est.merge(g, on=["dataset", "model"])
-    ms = m.model.unique()
-    rows = []
-    for x in ["h_alpha", "gbc"]:
-        obs, p = perm_p(m, x, "gain", rng, 5000)
-        boot = []
-        for _ in range(2000):
-            pick = rng.choice(ms, len(ms))
-            boot.append(within_rho(pd.concat([m[m.model == q] for q in pick]), x, "gain"))
-        rows.append(dict(estimator=x, n_pairs=len(m), within_domain_rho=obs, perm_p=p,
-                         ci_lo=np.percentile(boot, 2.5), ci_hi=np.percentile(boot, 97.5)))
-        print(rows[-1])
-    pd.DataFrame(rows).to_csv(OUT / "robust_transferability.csv", index=False)
 
 
 def part_c():
@@ -154,5 +101,5 @@ def part_d():
 
 if __name__ == "__main__":
     import sys
-    for part in (sys.argv[1:] or ["a", "b", "c", "d"]):
-        {"a": part_a, "b": part_b, "c": part_c, "d": part_d}[part]()
+    for part in (sys.argv[1:] or ["c", "d"]):
+        {"c": part_c, "d": part_d}[part]()

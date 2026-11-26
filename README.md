@@ -8,12 +8,13 @@ adaptation before any fine-tuning is run.
 | Document | Contents |
 |---|---|
 | [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md) | datasets, splits, probe-set composition, model configuration, adaptation hyper-parameters, the accuracy probe, metric definitions, every statistical test |
-| [`APPENDIX.md`](APPENDIX.md) | model roster and checkpoints, full frozen/adapted accuracy table, frozen probes and geometry, Finding 1–3 result tables, RSA matrices |
-| [`scripts/paper/README.md`](scripts/paper/README.md) | the analysis script behind every number in the paper, and how to rerun it |
-| [`additional_results/README.md`](additional_results/README.md) | analyses outside the paper (cross-lingual RSA, multi-grain probe, model-level self-RSA) |
+| [`APPENDIX.md`](APPENDIX.md) | model roster and checkpoints, setup, Finding 1–3 result tables with every per-model value and robustness check, music analyses, RSA matrices |
+| [`scripts/paper/README.md`](scripts/paper/README.md) | the Finding 1 and 2 analysis scripts and the appendix builder, and how to rerun them |
+| [`scripts/geometry/README.md`](scripts/geometry/README.md) | K-ICA, PCA r*, the label-free and label-based comparators, the gain probe and the Finding 2–3 statistics |
+| [`additional_results/README.md`](additional_results/README.md) | analyses outside the paper (cross-lingual RSA, multi-grain probe) |
 
-`results/` holds the aggregate inputs to every paper analysis (per-seed converged-probe accuracies, RSA/CKA matrices,
-geometry, frozen probes). Raw audio, embeddings and per-clip RDM/Gram matrices are not included.
+`results/` holds the aggregate inputs to every paper analysis (RSA/CKA matrices, frozen probes, per-model geometry
+measures and gains, result tables in `results/appendix/`). Raw audio, embeddings and per-clip RDM/Gram matrices are not included.
 
 ## Models
 
@@ -75,14 +76,15 @@ multi-domain probe set used only for exploratory analyses. Raw audio is not redi
 audio_comp/
   models/              one file per model adapter, registered by name (audio_comp/models/base.py)
   data/                dataset source loaders + probe-set builder
-  geometry/            RDM / RSA / CKA / TwoNN intrinsic dimension / uniformity
+  geometry/            RDM / RSA / CKA / TwoNN intrinsic dimension
   pipelines/           extraction, fine-tuning (LoRA/ALLoRA/top-K), and geometry
                        computation entry points -- see "What runs what" below
 configs/
   models.yaml          which registered models are active in a given run
   categories.yaml      which dataset source backs each probe-set category
 scripts/
-  paper/                   every analysis in the paper + the appendix generator (see its README)
+  paper/                   Finding 1 and 2 analyses, robustness checks and the appendix builder (see its README)
+  geometry/                K-ICA, PCA r*, comparators, gain probe, Finding 2-3 statistics (see its README)
   self_rsa_and_heatmaps/   self-RSA (frozen vs. adapted RDM) and RSA heatmap builders
   additional_analyses/     code for the tables in additional_results/
   physics/                 separate side-investigation, code only
@@ -115,10 +117,11 @@ The pipeline has four stages, run in this order:
    adapted encoder, and stores the clip × clip RDM and Gram matrix per (domain, condition, model, seed) plus
    the adapted model × model RSA/CKA matrices.
 
-4. **Probe and geometry analysis.** `scripts/paper/converged_probe_gain.py` (frozen and adapted accuracy and gain),
-   `scripts/paper/adaptation_geometry.py` (shared offset, change in uniformity), `scripts/paper/finding2_frozen_probes.py`
-   (frozen kNN / linear), `scripts/self_rsa_and_heatmaps/compute_self_rsa.py` (self-RSA), then the `finding*.py`
-   statistics scripts and `make_appendix.py`, which run from the aggregate files in `results/`.
+4. **Probe and geometry analysis.** `scripts/geometry/gain_probe.py` (frozen and adapted accuracy and gain),
+   `scripts/geometry/kica_tail.py` and `kica_tail_f2split.py` (K-ICA and PCA r*), `scripts/geometry/labelfree_baselines.py`
+   and `transfer_est.py` (comparators), `scripts/paper/finding2_frozen_probes.py` (frozen kNN / linear), then the
+   statistics (`scripts/paper/finding1.py`, `finding2.py`, `scripts/geometry/f2_measures_stats.py`, `f3_measures_stats.py`)
+   and `scripts/paper/make_appendix.py`, which run from the aggregate files in `results/`.
 
 ## Setup
 

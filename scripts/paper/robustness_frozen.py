@@ -3,12 +3,9 @@
 Embeddings: $FINETUNE_GEOM_EMB_DIR/<dataset>__<model>.npz (keys embeddings, labels, clip_ids). Output dir: $ROBUST_OUT.
 
   python robustness_frozen.py probes   kNN with k in {1, 5, 10, 20, 50} under two metrics (Euclidean on standardized
-                                       features, as in Finding 2; cosine on raw embeddings), plus the converged linear
-                                       probe; accuracy and balanced (macro) accuracy; same splits as finding2_frozen_probes
+                                       features, as in Finding 2; cosine on raw embeddings), plus the linear probe
+                                       (max_iter 10,000, tol 1e-6); accuracy and balanced (macro) accuracy; same splits as finding2_frozen_probes
                                        -> probes_robust.csv
-  python robustness_frozen.py geo      uniformity at t in {0.5, 1, 2, 5, 10} (all clips, L2-normalized);
-                                       shrinkage H-score (Ibrahim et al., 2022) and GBC (Pandy et al., 2022) on all clips
-                                       -> geo_te_robust.csv
   python robustness_frozen.py sim      per domain, 19 x 19 matrices of debiased linear CKA (unbiased HSIC, Song et al.,
                                        2012), standard linear CKA and mutual k-NN overlap (k = 10, cosine)
                                        -> sim_<metric>_<dataset>.csv
@@ -27,7 +24,6 @@ from finding2_frozen_probes import EMB, MODELS, stem, test_mask
 OUTD = Path(os.environ.get("ROBUST_OUT", "robust_out"))
 OUTD.mkdir(parents=True, exist_ok=True)
 KS = [1, 5, 10, 20, 50]
-TS = [0.5, 1, 2, 5, 10]
 
 
 def load(dom, model):
@@ -71,61 +67,6 @@ def probe_job(args):
     return rows
 
 
-# ---------------------------------------------------------------- geometry + transferability
-def uniformity(Z, t):
-    C = Z @ Z.T
-    iu = np.triu_indices(len(Z), 1)
-    sq = np.clip(2.0 - 2.0 * C[iu], 0, None)
-    m = (-t * sq).max()
-    return float(np.log(np.mean(np.exp(-t * sq - m))) + m)
-
-
-def h_alpha(X, y):
-    """Shrinkage-based H-score: tr(Sigma_alpha^-1 (1 - alpha) Sigma_between), Ledoit-Wolf shrinkage."""
-    from sklearn.covariance import LedoitWolf
-    f = X - X.mean(0)
-    lw = LedoitWolf(assume_centered=True).fit(f)
-    a = lw.shrinkage_
-    g = np.zeros_like(f)
-    for c in np.unique(y):
-        g[y == c] = f[y == c].mean(0)
-    cov_g = g.T @ g / len(f)
-    return float(np.trace(np.linalg.solve(lw.covariance_, (1 - a) * cov_g)))
-
-
-def gbc(X, y, dim=64):
-    """Gaussian Bhattacharyya coefficient: -sum over class pairs of BC, diagonal Gaussians on PCA features."""
-    from sklearn.decomposition import PCA
-    Z = PCA(n_components=min(dim, X.shape[1], len(X) - 1), random_state=0).fit_transform(X - X.mean(0))
-    cls = np.unique(y)
-    mu = np.stack([Z[y == c].mean(0) for c in cls])
-    var = np.stack([Z[y == c].var(0) for c in cls]) + 1e-6
-    tot = 0.0
-    for i in range(len(cls)):
-        v = (var[i] + var[i + 1:]) / 2
-        db = 0.125 * (((mu[i] - mu[i + 1:]) ** 2) / v).sum(1) + 0.5 * (
-            np.log(v).sum(1) - 0.5 * (np.log(var[i]).sum() + np.log(var[i + 1:]).sum(1)))
-        tot += np.exp(-db).sum()
-    return float(-2 * tot)
-
-
-def geo_job(args):
-    dom, model = args
-    d = load(dom, model)
-    if d is None:
-        return None
-    X, y, _ = d
-    Z = l2n(X)
-    r = dict(dataset=dom, model=model, n=len(y))
-    for t in TS:
-        r[f"uniformity_t{t:g}"] = uniformity(Z, t)
-    r["h_alpha"] = h_alpha(X, y)
-    r["gbc"] = gbc(X, y)
-    print(dom, model, "done", flush=True)
-    return r
-
-
-# ---------------------------------------------------------------- similarity
 def hsic_parts(X):
     X = X - X.mean(0)
     r = (X * X).sum(1)
@@ -188,10 +129,6 @@ if __name__ == "__main__":
         with Pool(nproc) as p:
             rows = [r for rr in p.imap_unordered(probe_job, jobs) for r in rr]
         pd.DataFrame(rows).sort_values(["dataset", "model", "probe", "metric", "k"]).to_csv(OUTD / "probes_robust.csv", index=False)
-    elif task == "geo":
-        with Pool(nproc) as p:
-            rows = [r for r in p.imap_unordered(geo_job, jobs) if r]
-        pd.DataFrame(rows).sort_values(["dataset", "model"]).to_csv(OUTD / "geo_te_robust.csv", index=False)
     elif task == "sim":
         with Pool(min(nproc, len(DOMAINS))) as p:
             p.map(sim_domain, DOMAINS)

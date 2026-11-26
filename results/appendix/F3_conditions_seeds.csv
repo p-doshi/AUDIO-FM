@@ -1,0 +1,91 @@
+domain,model,condition,seeds
+bird,AST,LoRA,5
+bird,Audio-JEPA,top-K,5
+bird,AudioMAE,top-K,5
+bird,Bird-MAE,LoRA,5
+bird,CLAP,LoRA,5
+bird,HuBERT,LoRA,5
+bird,MERT,LoRA,5
+bird,MMS,LoRA,5
+bird,MusicFM,top-K,5
+bird,PANNs (CNN14),top-K,5
+bird,SEW,LoRA,5
+bird,UniSpeech-SAT,LoRA,5
+bird,WavLM,LoRA,5
+bird,Whisper,LoRA,5
+bird,data2vec-audio,LoRA,5
+bird,music2vec,LoRA,5
+bird,wav2vec 2.0,LoRA,5
+bird,wav2vec 2.0 Conformer,LoRA,5
+city,AST,LoRA,5
+city,Audio-JEPA,top-K,5
+city,AudioMAE,top-K,5
+city,Bird-MAE,LoRA,5
+city,CLAP,LoRA,5
+city,HuBERT,LoRA,5
+city,MERT,LoRA,5
+city,MMS,LoRA,5
+city,MusicFM,top-K,5
+city,PANNs (CNN14),top-K,5
+city,SEW,LoRA,5
+city,UniSpeech-SAT,LoRA,5
+city,WavLM,LoRA,5
+city,Whisper,LoRA,5
+city,data2vec-audio,LoRA,5
+city,music2vec,LoRA,5
+city,wav2vec 2.0,LoRA,5
+city,wav2vec 2.0 Conformer,LoRA,5
+machine,AST,LoRA,5
+machine,Audio-JEPA,top-K,5
+machine,AudioMAE,top-K,5
+machine,Bird-MAE,LoRA,5
+machine,CLAP,LoRA,5
+machine,HuBERT,LoRA,5
+machine,MERT,LoRA,5
+machine,MMS,LoRA,5
+machine,MusicFM,top-K,5
+machine,PANNs (CNN14),top-K,5
+machine,SEW,LoRA,5
+machine,UniSpeech-SAT,LoRA,5
+machine,WavLM,LoRA,5
+machine,Whisper,LoRA,5
+machine,data2vec-audio,LoRA,5
+machine,music2vec,LoRA,5
+machine,wav2vec 2.0,LoRA,5
+machine,wav2vec 2.0 Conformer,LoRA,5
+music,AST,LoRA,5
+music,Audio-JEPA,top-K,5
+music,AudioMAE,top-K,5
+music,Bird-MAE,LoRA,5
+music,CLAP,LoRA,5
+music,HuBERT,LoRA,5
+music,MERT,LoRA,5
+music,MMS,LoRA,5
+music,MusicFM,top-K,5
+music,PANNs (CNN14),top-K,5
+music,SEW,LoRA,5
+music,UniSpeech-SAT,LoRA,5
+music,WavLM,LoRA,5
+music,Whisper,LoRA,5
+music,data2vec-audio,LoRA,5
+music,music2vec,LoRA,5
+music,wav2vec 2.0,LoRA,5
+music,wav2vec 2.0 Conformer,LoRA,5
+speech,AST,LoRA,4
+speech,Audio-JEPA,top-K,5
+speech,AudioMAE,top-K,5
+speech,Bird-MAE,LoRA,4
+speech,CLAP,LoRA,4
+speech,HuBERT,LoRA,4
+speech,MERT,LoRA,4
+speech,MMS,LoRA,2
+speech,MusicFM,top-K,5
+speech,PANNs (CNN14),top-K,4
+speech,SEW,LoRA,3
+speech,UniSpeech-SAT,LoRA,3
+speech,WavLM,LoRA,4
+speech,Whisper,LoRA,3
+speech,data2vec-audio,LoRA,4
+speech,music2vec,LoRA,3
+speech,wav2vec 2.0,LoRA,4
+speech,wav2vec 2.0 Conformer,LoRA,3

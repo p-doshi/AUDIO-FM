@@ -3,7 +3,7 @@ EnCodecMAE's adapter does not expose its blocks).
 
 Input: $LAYER_EMB_DIR/<dataset>__<model>.npz from layerwise_extract.py (layer_<i>, clip_ids, labels).
 Per (dataset, model, layer), using the Finding 2 splits (finding2_frozen_probes.test_mask):
-  uniformity (t = 2, all clip pairs, L2-normalized), kNN accuracy (k = 10, Euclidean on standardized features),
+  kNN accuracy (k = 10, Euclidean on standardized features),
   linear accuracy (logistic regression, C = 1, max_iter 500, tol 1e-3).
   -> $ROBUST_OUT/layerwise_probes.csv
 Cross-domain stability at relative depth 0.5 (block nearest the middle): 18 x 18 RSA (Spearman between correlation-
@@ -25,7 +25,7 @@ from sklearn.preprocessing import StandardScaler
 
 from common import DOMAINS
 from finding2_frozen_probes import MODELS, stem, test_mask
-from robustness_frozen import hsic_parts, hsic_u, l2n, uniformity
+from robustness_frozen import hsic_parts, hsic_u, l2n
 
 LAY = Path(os.environ["LAYER_EMB_DIR"])
 OUTD = Path(os.environ.get("ROBUST_OUT", "robust_out"))
@@ -55,7 +55,7 @@ def probe_job(args):
         knn = KNeighborsClassifier(n_neighbors=10, algorithm="brute").fit(a, y[~te]).score(b, y[te])
         lin = LogisticRegression(max_iter=500, tol=1e-3, C=1.0).fit(a, y[~te]).score(b, y[te])
         rows.append(dict(dataset=dom, model=model, layer=j, n_layers=len(ks), depth=j / max(len(ks) - 1, 1),
-                         dim=X.shape[1], uniformity=uniformity(l2n(X), 2.0), knn=knn, linear=lin))
+                         dim=X.shape[1], knn=knn, linear=lin))
     print(dom, model, len(ks), "layers", flush=True)
     return rows
 

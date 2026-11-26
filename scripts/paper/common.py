@@ -37,52 +37,6 @@ def primary_condition(model):
     return "topk" if model in TOPK_MODELS else "lora"
 
 
-def difficulty(mean_frozen_acc, chance):
-    """Chance-normalized position of a domain's mean frozen accuracy between chance and 1."""
-    a, c = mean_frozen_acc, chance
-    return (a - c) / (1 - c) if a >= c else (a - c) / c
-
-
-def load_converged_probe(allora=False, exclude_domains=()):
-    """Per-(dataset, model, condition, seed) converged-probe accuracy (frozen, adapted) and gain.
-    Uses the whitened Gram-recovered features ("white" columns). Unadapted checkpoints are removed."""
-    pat = "converged_probe_gain_*_allora_seed*.csv" if allora else "converged_probe_gain_*_seed*.csv"
-    files = [f for f in glob.glob(str(RESULTS / "probes" / "converged" / pat)) if allora or "_allora_" not in f]
-    d = pd.concat([pd.read_csv(f) for f in files])
-    d = d[d.model != "model"]
-    for c in ["seed", "frozen_white", "adapted_white", "gain_white"]:
-        d[c] = pd.to_numeric(d[c])
-    d["seed"] = d.seed.astype(int)
-    bad = pd.read_csv(RESULTS / "probes" / "unadapted_checkpoints.csv")
-    bad = set(zip(bad.dataset, bad.condition, bad.model, bad.seed.astype(int)))
-    d = d[[(a, c, m, s) not in bad for a, c, m, s in zip(d.dataset, d.condition, d.model, d.seed)]]
-    d = d[~d.dataset.isin(exclude_domains)]
-    d = d.drop_duplicates(["dataset", "model", "condition", "seed"], keep="last")
-    return d.rename(columns={"frozen_white": "frozen_acc", "adapted_white": "adapted_acc", "gain_white": "gain"})
-
-
-def frozen_geometry():
-    return pd.read_csv(RESULTS / "geometry" / "frozen_geometry.csv")
-
-
-def gain_rows(exclude_domains=()):
-    """Rows for the Finding 3 regression: one per (dataset, model, seed), primary condition only."""
-    d = load_converged_probe(exclude_domains=exclude_domains)
-    d = d[d.condition == d.model.map(primary_condition)]
-    uni = {(r.dataset, r.model): r.uniformity for r in frozen_geometry().itertuples()}
-    d = d[[(a, m) in uni for a, m in zip(d.dataset, d.model)]].copy()
-    d["uniformity"] = [uni[(a, m)] for a, m in zip(d.dataset, d.model)]
-    d["domain_match"] = [int(HOME_DOMAIN.get(m) == a) for a, m in zip(d.dataset, d.model)]
-    return add_difficulty(d)
-
-
-def add_difficulty(d):
-    d = d.copy()
-    m = d.groupby("dataset").frozen_acc.mean()
-    d["difficulty"] = d.dataset.map({k: difficulty(v, CHANCE[k]) for k, v in m.items()})
-    return d
-
-
 def read_square(path):
     """Read a model x model matrix and keep only rows/columns present on both axes."""
     q = pd.read_csv(path, index_col=0)

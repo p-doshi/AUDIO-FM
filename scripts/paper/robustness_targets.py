@@ -1,20 +1,11 @@
-"""Further robustness checks for Findings 1-3 (aggregate inputs only; five public domains).
+"""Further robustness checks for Findings 1 and 2 (aggregate inputs only; five public domains).
 
-A. Gain targets. Every frozen estimator (uniformity, LogME, kNN with labelled reference clips, shrinkage H-score, GBC,
-   SFDA, NCTI, TransRate; the last three from transferability_more.py)
-   against three per-(model, domain) targets, seeds averaged: raw gain (adapted - frozen accuracy, the paper's
-   target), normalized gain (adapted - frozen) / (1 - frozen), and adapted accuracy itself (what transferability
-   estimators are designed to rank). Within-domain Spearman, two-sided model-identity permutation p (5,000 draws),
-   95% CI from 2,000 model bootstraps.  -> OUT/robust_gain_targets.csv
-B. Regression variants. gain ~ difficulty + uniformity + domain match (model-clustered SE, t with G - 1 df) with
-   (i) difficulty computed leaving the row's own model out, and (ii) normalized gain as the target.
-   -> OUT/robust_regression_variants.csv
 C. Pretraining subsets. Finding 1 test (one-sided model-identity permutation, 10,000 draws, BH over the 10 public
    pairs) restricted to the 10 encoders not pretrained on speech and to the 9 speech-pretrained encoders, for RSA and
    linear CKA.  -> OUT/robust_cross_domain_subsets.csv
 D. Discriminative vs reconstruction kNN/linear ratio at model level: ratio demeaned within domain, difference of group
    means over all (model, domain) points, two-sided permutation of model labels (same in every domain, 10,000 draws),
-   for both definitions of "discriminative" used in finding2.py.  -> OUT/robust_ratio_groups.csv
+   for AST and CLAP and for all supervised or contrastive models.  -> OUT/robust_ratio_groups.csv
 """
 import itertools
 
@@ -22,10 +13,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from common import (CHANCE, DOMAIN_NAME, DOMAINS, OUT, RESULTS, SPEECH_MODELS, bh, difficulty, gain_rows,
-                    load_converged_probe, primary_condition, read_square)
+from common import DOMAIN_NAME, DOMAINS, OUT, RESULTS, bh, read_square
 from finding1 import xdomain_p
-from finding3_gain_regression import ols
 
 R = RESULTS / "robustness"
 
@@ -45,58 +34,6 @@ def _wrho(X, Y):
     return np.corrcoef(stats.rankdata(x), stats.rankdata(y))[0, 1]
 
 
-ESTIMATORS = ["uniformity", "logme", "knn_ref_accuracy", "h_alpha", "gbc", "sfda", "ncti", "transrate"]
-
-
-def part_a():
-    est = pd.read_csv(RESULTS / "probes" / "transferability_estimators.csv").rename(columns={"domain": "dataset"})
-    est = est[["dataset", "model", "logme", "knn_ref_accuracy", "uniformity"]]
-    est = est.merge(pd.read_csv(R / "geo_te_robust.csv")[["dataset", "model", "h_alpha", "gbc"]], on=["dataset", "model"])
-    est = est.merge(pd.read_csv(R / "transferability_more.csv")[["dataset", "model", "sfda", "ncti", "transrate"]], on=["dataset", "model"])
-    g = gain_rows()
-    g["gain_norm"] = g.gain / (1 - g.frozen_acc)
-    t = g.groupby(["dataset", "model"], as_index=False)[["gain", "gain_norm", "adapted_acc", "frozen_acc"]].mean()
-    m = est.merge(t, on=["dataset", "model"])
-    grid = {c: m.pivot(index="dataset", columns="model", values=c) for c in ESTIMATORS + ["gain", "gain_norm", "adapted_acc", "frozen_acc"]}
-    assert not any(v.isna().any().any() for v in grid.values()), "every (domain, model) cell must be present"
-    grid = {c: v.values.astype(float) for c, v in grid.items()}
-    nm = grid["gain"].shape[1]
-    rng = np.random.default_rng(0)
-    rows = []
-    for target in ["gain", "gain_norm", "adapted_acc", "frozen_acc"]:
-        Y = grid[target]
-        for x in ESTIMATORS:
-            X = grid[x]
-            obs = _wrho(X, Y)
-            null = np.array([_wrho(X[:, rng.permutation(nm)], Y) for _ in range(5000)])
-            boot = []
-            for _ in range(2000):
-                pick = rng.choice(nm, nm)
-                boot.append(_wrho(X[:, pick], Y[:, pick]))
-            rows.append(dict(target=target, estimator=x, n_pairs=Y.size, within_domain_rho=obs,
-                             perm_p=(1 + np.sum(np.abs(null) >= abs(obs))) / 5001,
-                             ci_lo=np.nanpercentile(boot, 2.5), ci_hi=np.nanpercentile(boot, 97.5)))
-            print({k: (round(v, 3) if isinstance(v, float) else v) for k, v in rows[-1].items()}, flush=True)
-    pd.DataFrame(rows).to_csv(OUT / "robust_gain_targets.csv", index=False)
-
-
-def part_b():
-    df = gain_rows()
-    rows = [dict(variant="paper (difficulty from all models)", n_rows=len(df), **ols(df))]
-    d = df.copy()
-    pair = df.groupby(["dataset", "model"]).frozen_acc.mean()
-    lomo = {}
-    for (ds, mo) in pair.index:
-        others = pair.loc[ds].drop(mo)
-        lomo[(ds, mo)] = difficulty(others.mean(), CHANCE[ds])
-    d["difficulty"] = [lomo[(a, b)] for a, b in zip(d.dataset, d.model)]
-    rows.append(dict(variant="difficulty leaving own model out", n_rows=len(d), **ols(d)))
-    n = df.copy()
-    n["gain"] = n.gain / (1 - n.frozen_acc)
-    rows.append(dict(variant="normalized gain (adapted - frozen) / (1 - frozen)", n_rows=len(n), **ols(n)))
-    out = pd.DataFrame(rows)
-    out.to_csv(OUT / "robust_regression_variants.csv", index=False)
-    print(out.T.to_string())
 
 
 def part_c():
@@ -151,5 +88,5 @@ def part_d():
 
 if __name__ == "__main__":
     import sys
-    for part in (sys.argv[1:] or ["b", "c", "d", "a"]):
-        {"a": part_a, "b": part_b, "c": part_c, "d": part_d}[part]()
+    for part in (sys.argv[1:] or ["c", "d"]):
+        {"c": part_c, "d": part_d}[part]()
